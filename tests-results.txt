@@ -1,0 +1,30 @@
+
+build.sh [01;38;2;255;000;000mtest[0m
+Regex backend: meta
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_rapidhash=0 -c cbase/rapidhash.c -o bin/obj/test-cbase/tcc/rapidhash.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_assertions=0 -c cbase/assertions.c -o bin/obj/test-cbase/tcc/assertions.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_generic=0 -c cbase/generic.c -o bin/obj/test-cbase/tcc/generic.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_array=0 -c cbase/array.c -o bin/obj/test-cbase/tcc/array.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_util=0 -c cbase/util.c -o bin/obj/test-cbase/tcc/util.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_ascii_normalization=0 -c cbase/ascii_normalization.c -o bin/obj/test-cbase/tcc/ascii_normalization.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_utf8=0 -c cbase/utf8.c -o bin/obj/test-cbase/tcc/utf8.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_arena=0 -c cbase/arena.c -o bin/obj/test-cbase/tcc/arena.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_allocator=0 -c cbase/allocator.c -o bin/obj/test-cbase/tcc/allocator.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_memory=0 -c cbase/memory.c -o bin/obj/test-cbase/tcc/memory.o
++ + tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_string=0 -c+  cbase/string.ctcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_strtonum=0 -c cbase/strtonum.c -o bin/obj/test-cbase/tcc/strtonum.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_numtostr=0 -c cbase/numtostr.c -o bin/obj/test-cbase/tcc/numtostr.o
+ -o bin/obj/test-cbase/tcc/string.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_fs=0 -c cbase/fs.c -o bin/obj/test-cbase/tcc/fs.o
+tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_time=0 -c cbase/time.c -o bin/obj/test-cbase/tcc/time.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_ryu=0 -c cbase/ryu.c -o bin/obj/test-cbase/tcc/ryu.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_windows=0 -c cbase/windows.c -o bin/obj/test-cbase/tcc/windows.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_threads=0 -c cbase/threads.c -o bin/obj/test-cbase/tcc/threads.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_some_math=0 -c cbase/some_math.c -o bin/obj/test-cbase/tcc/some_math.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_fmt=0 -c cbase/fmt.c -o bin/obj/test-cbase/tcc/fmt.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_command=0 -c cbase/command.c -o bin/obj/test-cbase/tcc/command.o
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING=1 -DTESTING_directory=0 -c cbase/directory.c -o bin/obj/test-cbase/tcc/directory.o
++ ar rcs bin/obj/test-cbase/tcc/libcbase.a bin/obj/test-cbase/tcc/arena.o bin/obj/test-cbase/tcc/allocator.o bin/obj/test-cbase/tcc/memory.o bin/obj/test-cbase/tcc/rapidhash.o bin/obj/test-cbase/tcc/generic.o bin/obj/test-cbase/tcc/assertions.o bin/obj/test-cbase/tcc/array.o bin/obj/test-cbase/tcc/utf8.o bin/obj/test-cbase/tcc/ascii_normalization.o bin/obj/test-cbase/tcc/util.o bin/obj/test-cbase/tcc/strtonum.o bin/obj/test-cbase/tcc/numtostr.o bin/obj/test-cbase/tcc/string.o bin/obj/test-cbase/tcc/time.o bin/obj/test-cbase/tcc/fs.o bin/obj/test-cbase/tcc/ryu.o bin/obj/test-cbase/tcc/windows.o bin/obj/test-cbase/tcc/directory.o bin/obj/test-cbase/tcc/threads.o bin/obj/test-cbase/tcc/some_math.o bin/obj/test-cbase/tcc/fmt.o bin/obj/test-cbase/tcc/command.o
+
+Testing [01;38;2;255;000;000m./piscou_regex.c[0m ...
++ tcc -I. -Icbase -DPISCOU_REGEX_BACKEND_LIBC=0 -std=c11 -Wfatal-errors -pthread -DTESTING_piscou_regex=1 -DTESTING=1 -DCBASE_SEPARATE_COMPILATION=1 -o /tmp/piscou_regex_test ./piscou_regex.c bin/obj/test-cbase/tcc/libcbase.a -lmagic -lm
+tcc: error: undefined symbol 'main'
