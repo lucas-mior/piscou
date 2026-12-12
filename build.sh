@@ -23,6 +23,17 @@ esac
 cross="$target"
 
 common_build_print_invocation "$script"
+
+if [ "$mode" = perf ]; then
+    if [ "$(uname -s)" != Linux ]; then
+        error "perf mode requires Linux.\n"
+        exit 1
+    fi
+    if ! common_command_exists perf; then
+        error "perf is required for perf mode.\n"
+        exit 1
+    fi
+fi
 PREFIX="${PREFIX:-/usr/local}"
 DESTDIR="${DESTDIR:-/}"
 
@@ -108,7 +119,8 @@ benchmark)
     exe="bin/$program"
     ;;
 perf)
-    CFLAGS="$CFLAGS -g3 -Og -flto"
+    CFLAGS="$CFLAGS -g -O2 -flto -march=native -ftree-vectorize"
+    CFLAGS="$CFLAGS -fno-omit-frame-pointer"
     CPPFLAGS="$CPPFLAGS -DPISCOU_BENCHMARK=1"
     exe="bin/$program"
     ;;
@@ -237,3 +249,54 @@ benchmark|build|cross|debug|debug-fast|fast_feedback|perf|valgrind)
     trace_off
     ;;
 esac
+
+if [ "$mode" = perf ]; then
+    perf_exe="$exe"
+    perf_base=${perf_exe##*/}
+    shift
+    perf_out=${PERF_OUT:-${perf_base}.perf}
+    perf_flags=${PERF_FLAGS:--F 999 -e cycles:u --call-graph fp}
+    perf_stat_flags=${PERF_STAT_FLAGS:--r 2 -d -d}
+    mkdir -p "$(dirname "$perf_out")"
+    rm -f "$perf_out.data" "$perf_out.flat.txt" \
+        "$perf_out.inclusive.txt" "$perf_out.callgraph.txt"
+
+    trace_on
+    perf record $perf_flags -o "$perf_out.data" \
+        -- "$perf_exe" $PERF_ARGS "$@"
+    perf report --stdio -i "$perf_out.data" --no-children \
+        --sort=dso,symbol --percent-limit=0.1 -g none \
+        > "$perf_out.flat.txt"
+    perf report --stdio -i "$perf_out.data" --children \
+        --sort=dso,symbol --percent-limit=0.5 -g none \
+        > "$perf_out.inclusive.txt"
+    perf report --stdio -i "$perf_out.data" --children \
+        --percent-limit=1 -g graph,0.5,caller \
+        > "$perf_out.callgraph.txt"
+    trace_off
+    printf '%s\n' "$perf_out.data" "$perf_out.flat.txt" \
+        "$perf_out.inclusive.txt" "$perf_out.callgraph.txt"
+    symbols=$(awk -v dso="$perf_base" '
+        $1 ~ /^[0-9]+(\.[0-9]+)?%$/ && $2 == dso && \
+                $3 == "[.]" && \
+                $4 ~ /^[[:alpha:]_][[:alnum:]_.]*$/ {
+            print $4
+            if (++count == 10) exit
+        }
+    ' "$perf_out.flat.txt")
+    for symbol in $symbols; do
+        annotation="$perf_out.$symbol.annotate.txt"
+        perf annotate --stdio --source -i "$perf_out.data" \
+            "$symbol" > "$annotation"
+        printf '%s\n' "$annotation"
+    done
+
+    if [ "${PERF_STAT:-1}" != 0 ]; then
+        rm -f "$perf_out.stat.txt"
+        trace_on
+        perf stat $perf_stat_flags -o "$perf_out.stat.txt" \
+            -- "$perf_exe" $PERF_ARGS "$@"
+        trace_off
+        echo "$perf_out.stat.txt"
+    fi
+fi
