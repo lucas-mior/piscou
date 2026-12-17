@@ -28,7 +28,7 @@ typedef struct Array {
 
 static inline int32 get_extra_number(char *, PiscouRegexMatch);
 static inline void array_push(Array *, char *, int64);
-static inline void parse_cmd_run(char **, int64, char **);
+static inline void parse_cmd_run(char **command, int64, char **argv);
 static noreturn void usage(FILE *);
 
 static char *filename;
