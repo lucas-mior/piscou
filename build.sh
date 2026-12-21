@@ -236,16 +236,46 @@ benchmark|build|cross|debug|debug-fast|fast_feedback|perf|valgrind)
         esac
     fi
 
-    trace_on
-
     if [ "$regex_backend" = meta ]; then
-        $HOST_CC $PREPROC_CPPFLAGS -std=c11 -O2 $PTHREAD_CFLAGS \
-            -o bin/meta_preproc meta_regex/src/meta_preproc_0_main.c -lm
-        ./bin/meta_preproc config.h > gen/config2.h
+        piscou_host_cc_prof=$(common_cdepends_compiler_profile "$HOST_CC")
+        piscou_host_os_prof=$(common_cdepends_os_profile "$(uname -s)")
+        set -- -I. -Icbase -Imeta_regex/src \
+            --source meta_regex/src/meta_preproc_0_main.c \
+            --key "$HOST_CC" --key "$PREPROC_CPPFLAGS" \
+            --key "$PTHREAD_CFLAGS"
+        if [ -n "$piscou_host_cc_prof" ]; then
+            set -- --compiler "$piscou_host_cc_prof" "$@"
+        fi
+        if [ -n "$piscou_host_os_prof" ]; then
+            set -- --os "$piscou_host_os_prof" "$@"
+        fi
+        common_cdepends_check bin/meta_preproc "" "$@"
+        if [ "$COMMON_CDEPENDS_VERDICT" = stale ]; then
+            trace_on
+            $HOST_CC $PREPROC_CPPFLAGS -std=c11 -O2 $PTHREAD_CFLAGS \
+                -o bin/meta_preproc meta_regex/src/meta_preproc_0_main.c -lm
+            trace_off
+            common_cdepends_record bin/meta_preproc ""
+        fi
+
+        common_cdepends_check gen/config2.h "" \
+            --dep config.h --dep bin/meta_preproc --key meta_preproc
+        if [ "$COMMON_CDEPENDS_VERDICT" = stale ]; then
+            trace_on
+            ./bin/meta_preproc config.h > gen/config2.h.tmp
+            if [ -f gen/config2.h ] \
+                    && cmp -s gen/config2.h gen/config2.h.tmp; then
+                rm -f gen/config2.h.tmp
+            else
+                mv -f gen/config2.h.tmp gen/config2.h
+            fi
+            trace_off
+            common_cdepends_record gen/config2.h ""
+        fi
     fi
 
+    trace_on
     $CC $CPPFLAGS $CFLAGS -o ${exe} main.c $LDFLAGS
-
     trace_off
     ;;
 esac
