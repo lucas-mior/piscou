@@ -36,6 +36,7 @@ piscou_regex_match(PiscouRegex *regex, char *string,
     if (regex == NULL) {
         return false;
     }
+
     if (regex->pattern == NULL || string == NULL || matches_len < 0) {
         error("Invalid POSIX regex match arguments.\n");
         fatal(EXIT_FAILURE);

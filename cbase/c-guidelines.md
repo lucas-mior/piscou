@@ -2129,9 +2129,9 @@ int main(void) {
 
 ## libc functions
 In general, avoid using libc functions.  In particular, never use any function
-listed in `functions_never_use.txt`; Functions listed in
-`functions_allowed_cbase_only.txt` may be used (only to write a wrapper for it)
-in `cbase/`, but not in any project main code (use the wrapper instead).
+forbidden by `csanecheck`'s `API-NEVER` list; functions in `API-CBASE-ONLY` may
+be used (only to write a wrapper for it) in `cbase/`, but not in any project
+main code (use the wrapper instead).
 
 ## Missing cases
 
@@ -2232,4 +2232,36 @@ code. Some good, allowed abbreviations are:
                                            &integer)) < 0) {
         work();
     }
+```
+
+## Space after early returns
+After an early return if statement, if not followed by another one, add an empty
+line:
+```c
+// bad
+static void
+function(void *arg, int32 *value) {
+    if (arg == NULL) {
+        return;
+    }
+    if (value == NULL) {
+        return;
+    }
+    do_stuff(arg);
+    return;
+}
+
+// good
+static void
+function(void *arg, int32 *value) {
+    if (arg == NULL) {
+        return;
+    }
+    if (value == NULL) {
+        return;
+    }
+
+    do_stuff(arg);
+    return;
+}
 ```

@@ -1086,3 +1086,20 @@ MyStruct my_struct = {
 };
 
 ```
+
+## Ternary operator usage
+Align '?' and ':', unless it fits entirely in a single line.
+```c
+// bad
+int32 var = this_is_a_condition_very_long ? if_condition_is_true
+                 : if_condition_is_false;
+// good
+int32 var = this_is_a_condition_very_long ? if_condition_is_true
+                                          : if_condition_is_false;
+
+// bad (it fits in a single line, but its broken)
+int32 var = this_is_a_condition_fits ? if_is_true
+                                     : if_is_false;
+// good
+int32 var = this_is_a_condition_fits ? if_is_true : if_is_false;
+```

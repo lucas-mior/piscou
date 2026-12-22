@@ -11,18 +11,36 @@ case "${CBASE_FORBIDDEN_PROFILE:-}" in
     ;;
 esac
 
+common_time_now_ns () {
+    _common_time_ts=$(date +%s%N)
+    case "$_common_time_ts" in
+    *[!0-9]*|'')
+        perl -MTime::HiRes=time -e \
+            'printf "%.0f\n", time() * 1000000000'
+        ;;
+    *)
+        printf '%s\n' "$_common_time_ts"
+        ;;
+    esac
+}
+
+common_time_print () {
+    _common_time_label=$1
+    _common_time_start=$2
+    _common_time_end=$3
+    _common_time_elapsed=$((_common_time_end - _common_time_start))
+    if [ "$_common_time_elapsed" -lt 0 ]; then
+        _common_time_elapsed=0
+    fi
+    printf '[timing] %s: %d.%03d ms\n' \
+        "$_common_time_label" \
+        "$((_common_time_elapsed / 1000000))" \
+        "$((_common_time_elapsed % 1000000 / 1000))" >&2
+}
+
 if [ -n "$common_profile_enabled" ]; then
     common_profile_now () {
-        common_profile_timestamp=$(date +%s%N)
-        case "$common_profile_timestamp" in
-        *[!0-9]*|'')
-            perl -MTime::HiRes=time -e \
-                'printf "%.0f\n", time() * 1000000000'
-            ;;
-        *)
-            printf '%s\n' "$common_profile_timestamp"
-            ;;
-        esac
+        common_time_now_ns
     }
 
     common_profile_report () {
@@ -40,8 +58,6 @@ if [ -n "$common_profile_enabled" ]; then
     common_profile_start=$common_profile_total_start
 fi
 
-common_libc_never=
-common_libc_cbase_only=
 common_libc_cbase_dir=
 common_no_column_limit=
 common_status_temporary_patterns=
@@ -68,19 +84,9 @@ common_test_source_matches_filter () {
     return 1
 }
 
-if [ -f cbase/functions_never_use.txt ]; then
-    common_libc_never=cbase/functions_never_use.txt
+if [ -d cbase ]; then
     common_libc_cbase_dir=cbase
-elif [ -f functions_never_use.txt ]; then
-    common_libc_never=functions_never_use.txt
-    common_libc_cbase_dir=.
-fi
-
-if [ -f cbase/functions_allowed_cbase_only.txt ]; then
-    common_libc_cbase_only=cbase/functions_allowed_cbase_only.txt
-    common_libc_cbase_dir=cbase
-elif [ -f functions_allowed_cbase_only.txt ]; then
-    common_libc_cbase_only=functions_allowed_cbase_only.txt
+elif [ -f cbase.h ]; then
     common_libc_cbase_dir=.
 fi
 
@@ -97,32 +103,14 @@ else
     exit 1
 fi
 
-if [ -n "$common_libc_never" ] \
-        || [ -n "$common_libc_cbase_only" ] \
-        || [ -n "$common_status_temporary_patterns" ]; then
-    common_libc_pattern=$(mktemp "${TMPDIR:-/tmp}/common_libc.XXXXXX")
+if [ -n "$common_status_temporary_patterns" ] || [ -x cbase/csanecheck ]; then
     common_libc_sources=$(mktemp "${TMPDIR:-/tmp}/common_libc.XXXXXX")
-    common_libc_external_sources=$(mktemp "${TMPDIR:-/tmp}/common_libc.XXXXXX")
-    common_libc_matches=$(mktemp "${TMPDIR:-/tmp}/common_libc.XXXXXX")
-    common_libc_matches2=$(mktemp "${TMPDIR:-/tmp}/common_libc.XXXXXX")
-    common_libc_matches3=$(mktemp "${TMPDIR:-/tmp}/common_libc.XXXXXX")
     common_libc_matches4=$(mktemp "${TMPDIR:-/tmp}/common_libc.XXXXXX")
     common_libc_matches5=$(mktemp "${TMPDIR:-/tmp}/common_libc.XXXXXX")
-    common_libc_cbase_abs=
     common_csanecheck_status=0
 
-    : > "$common_libc_matches"
-    : > "$common_libc_matches2"
-    : > "$common_libc_matches3"
     : > "$common_libc_matches4"
     : > "$common_libc_matches5"
-
-    if [ -n "$common_libc_cbase_dir" ]; then
-        common_libc_cbase_abs=$(
-            readlink -f "$common_libc_cbase_dir" 2>/dev/null \
-                || printf '%s\n' "$common_libc_cbase_dir"
-        )
-    fi
 
     {
         for common_libc_search_dir in \
@@ -194,82 +182,15 @@ if [ -n "$common_libc_never" ] \
             "$common_profile_file_count" >&2
     fi
 
-    if [ -n "$common_libc_never" ]; then
-        awk '
-            /^[[:space:]]*(#|$)/ { next }
-            {
-                printf "(^|[^[:alnum:]_])%s[[:space:]]*\\(\n", $1
-            }
-        ' "$common_libc_never" > "$common_libc_pattern"
-
-        # Scan a batch instead of starting a grep process for each file.
-        # NUL-separated arguments retain filenames containing spaces.
-        if [ -s "$common_libc_sources" ]; then
-            tr '\n' '\000' < "$common_libc_sources" \
-                | xargs -0 grep -EnH -f "$common_libc_pattern" -- \
-                    >> "$common_libc_matches" || true
-        fi
-    fi
-
-    if [ -n "$common_profile_enabled" ]; then
-        common_profile_report 'forbidden libc scan'
-    fi
-
-    if [ -n "$common_libc_cbase_only" ]; then
-        awk '
-            /^[[:space:]]*(#|$)/ { next }
-            {
-                printf "(^|[^[:alnum:]_])%s[[:space:]]*\\(\n", $1
-            }
-        ' "$common_libc_cbase_only" > "$common_libc_pattern"
-
-        : > "$common_libc_external_sources"
-        while read -r common_source; do
-            # Source discovery emits relative paths. For ordinary files,
-            # directory membership is known without an external readlink.
-            # Resolve symlinks to preserve the original exclusion behavior.
-            if [ ! -L "$common_source" ]; then
-                case "$common_libc_cbase_dir:$common_source" in
-                cbase:cbase/*|.:*)
-                    continue
-                    ;;
-                *)
-                    printf '%s\n' "$common_source" \
-                        >> "$common_libc_external_sources"
-                    continue
-                    ;;
-                esac
-            fi
-
-            common_source_abs=$(
-                readlink -f "$common_source" 2>/dev/null \
-                    || printf '%s\n' "$common_source"
-            )
-            case "$common_source_abs" in
-            "$common_libc_cbase_abs"/*)
-                continue
-                ;;
-            esac
-            printf '%s\n' "$common_source" \
-                >> "$common_libc_external_sources"
-        done < "$common_libc_sources"
-
-        if [ -s "$common_libc_external_sources" ]; then
-            tr '\n' '\000' < "$common_libc_external_sources" \
-                | xargs -0 grep -EnH -f "$common_libc_pattern" -- \
-                    >> "$common_libc_matches2" || true
-        fi
-    fi
-
-    if [ -n "$common_profile_enabled" ]; then
-        common_profile_report 'cbase-only libc scan'
-    fi
-
     if [ -x cbase/csanecheck ]; then
+        _common_csanecheck_t0=$(common_time_now_ns)
         cbase/csanecheck \
             --no-column-limit "$common_no_column_limit" \
             >> "$common_libc_matches4" \
             || common_csanecheck_status=$?
+        _common_csanecheck_t1=$(common_time_now_ns)
+        common_time_print 'csanecheck' \
+            "$_common_csanecheck_t0" "$_common_csanecheck_t1"
     fi
 
     if [ -n "$common_profile_enabled" ]; then
@@ -285,21 +206,6 @@ if [ -n "$common_libc_never" ] \
         common_profile_report 'Python status checker'
     fi
 
-    if [ -s "$common_libc_matches" ]; then
-        error "\nError: functions that must never be used:\n"
-        cat "$common_libc_matches" >&2
-    fi
-
-    if [ -s "$common_libc_matches2" ]; then
-        error "\nError: functions only allowed inside cbase:\n"
-        cat "$common_libc_matches2" >&2
-    fi
-
-    if [ -s "$common_libc_matches3" ]; then
-        error "\nError: forbidden code patterns and formatting idioms:\n"
-        cat "$common_libc_matches3" >&2
-    fi
-
     if [ -s "$common_libc_matches4" ]; then
         error "\nError: csanecheck findings:\n"
         cat "$common_libc_matches4" >&2
@@ -311,10 +217,7 @@ if [ -n "$common_libc_never" ] \
     fi
 
     common_libc_status=0
-    if [ -s "$common_libc_matches" ] \
-            || [ -s "$common_libc_matches2" ] \
-            || [ -s "$common_libc_matches3" ] \
-            || [ -s "$common_libc_matches4" ] \
+    if [ -s "$common_libc_matches4" ] \
             || [ -s "$common_libc_matches5" ] \
             || [ "$common_csanecheck_status" -eq 1 ]; then
         common_libc_status=1
@@ -324,12 +227,7 @@ if [ -n "$common_libc_never" ] \
     fi
 
     rm -f \
-        "$common_libc_pattern" \
         "$common_libc_sources" \
-        "$common_libc_external_sources" \
-        "$common_libc_matches" \
-        "$common_libc_matches2" \
-        "$common_libc_matches3" \
         "$common_libc_matches4" \
         "$common_libc_matches5"
 
