@@ -77,6 +77,7 @@ piscou_regex_match(PiscouRegex *regex, char *string,
     if (status == REG_NOMATCH) {
         return false;
     }
+
     if (status != 0) {
         char message[256];
         regerror(status, &regex->compiled, message, SIZEOF(message));
