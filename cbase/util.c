@@ -765,6 +765,7 @@ send_signal(char *executable, int32 signal_number) {
     struct dirent *process;
     int64 len = strlen32(executable);
     String buffer = {0};
+
     str_reserve(&buffer, 256);
 
     if ((processes = opendir("/proc")) == NULL) {
@@ -1336,7 +1337,7 @@ main(int argc, char **argv) {
     {
         String out = {0};
         String *ptr = &out;
-        StrFlex *flex = SFLIT("a flexible one.");
+        StrFlex32 *flex = SFLIT32("a flexible one.");
         str_printf(&out, "this is string is awesome: %d\n", 5);
         str_printf(ptr, "this is string pointer is awesome: %d\n", 5);
         fmt_printf("at the end, both are:\n %.*s == %.*s", SP(out), SP(ptr));

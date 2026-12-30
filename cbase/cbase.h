@@ -207,40 +207,75 @@ typedef struct StringArray {
     int32 cap;
 } StringArray;
 
-// Use StrFlex and StrFlexList for groups of strings that never grow within a
-// specific lifetime of the application. This allows both low memory usage and
-// good cache locality. StrFlex can also be used as trailing member of a struct
-// and then a Struct **items can be built with the same logic.
+// Use StrFlex8/16/32 and StrFlex8/16/32List for groups of strings that never
+// grow within a specific lifetime of the application. This allows both low
+// memory usage and good cache locality. StrFlex16* can also be used as trailing
+// member of a struct and then a Struct **items can be built with the same
+// logic.
 
-typedef struct StrFlex {
+typedef struct StrFlex8 {
+    int8 len;
+    char data[];
+} StrFlex8;
+
+typedef struct StrFlex16 {
+    int16 len;
+    char data[];
+} StrFlex16;
+
+typedef struct StrFlex32 {
     int32 len;
     char data[];
-} StrFlex;
+} StrFlex32;
 
-typedef struct StrFlexList {
-    StrFlex **items;
+typedef struct StrFlex8List {
+    StrFlex8 **items;
     Arena *arena;
-} StrFlexList;
+} StrFlex8List;
 
-#define SFLIT(literal) ((StrFlex *)&(struct {  \
-    int32 len;                                 \
-    char data[SIZEOF(literal)];                \
-}){ SIZEOF(literal) - 1, literal })
+typedef struct StrFlex16List {
+    StrFlex16 **items;
+    Arena *arena;
+} StrFlex16List;
+
+typedef struct StrFlex32List {
+    StrFlex32 **items;
+    Arena *arena;
+} StrFlex32List;
+
+#define SFLIT8(literal) ((StrFlex8 *)&(struct {   \
+    int8 len;                                     \
+    char data[SIZEOF(literal)];                   \
+}){ (int8)(SIZEOF(literal) - 1), literal })
+
+#define SFLIT16(literal) ((StrFlex16 *)&(struct { \
+    int16 len;                                    \
+    char data[SIZEOF(literal)];                   \
+}){ (int16)(SIZEOF(literal) - 1), literal })
+
+#define SFLIT32(literal) ((StrFlex32 *)&(struct { \
+    int32 len;                                    \
+    char data[SIZEOF(literal)];                   \
+}){ (int32)(SIZEOF(literal) - 1), literal })
 
 // Macro trick to pass the int32 len and char *data for "%.*s" formatters.
 // Note: the single argument version is just for exploration purposes,
 // don't use it. The two argument version is allowed and useful for SOA design.
 #define SP_2(ARRAY, INDEX) ARRAY##_lens[INDEX], ARRAY[INDEX]
-#define SP_1(STR_REPR)                      \
-    _Generic((STR_REPR),                    \
-            String *:        string_ptr,    \
-            StrFlex *:       strflex_ptr,   \
-            String:          string_val     \
-            )(STR_REPR).len,                \
-    _Generic((STR_REPR),                    \
-            String *:        string_ptr,    \
-            StrFlex *:       strflex_ptr,   \
-            String:          string_val     \
+#define SP_1(STR_REPR)                        \
+    _Generic((STR_REPR),                      \
+            String *:        string_ptr,      \
+            StrFlex8 *:      strflex8_ptr,    \
+            StrFlex16 *:     strflex16_ptr,   \
+            StrFlex32 *:     strflex32_ptr,   \
+            String:          string_val       \
+            )(STR_REPR).len,                  \
+    _Generic((STR_REPR),                      \
+            String *:        string_ptr,      \
+            StrFlex8 *:      strflex8_ptr,    \
+            StrFlex16 *:     strflex16_ptr,   \
+            StrFlex32 *:     strflex32_ptr,   \
+            String:          string_val       \
             )(STR_REPR).data
 
 #define SP(...) SELECT_ON_NUM_ARGS(SP_, __VA_ARGS__)
@@ -256,7 +291,25 @@ string_val(String string) {
 }
 
 static String UNUSED
-strflex_ptr(StrFlex *string) {
+strflex8_ptr(StrFlex8 *string) {
+    return (String){
+        .data = string->data,
+        .len = string->len,
+        .cap = string->len,
+    };
+}
+
+static String UNUSED
+strflex16_ptr(StrFlex16 *string) {
+    return (String){
+        .data = string->data,
+        .len = string->len,
+        .cap = string->len,
+    };
+}
+
+static String UNUSED
+strflex32_ptr(StrFlex32 *string) {
     return (String){
         .data = string->data,
         .len = string->len,
@@ -465,24 +518,22 @@ typedef struct FmtLocale {
 
 extern FmtLocale fmt_locale_c;
 
-// cbase fmt_printf-compatible formatter. It returns the byte count that would
-// have been written, excluding the terminating '\0'. It writes a terminating
-// '\0' when capacity is positive. buffer may be NULL only when capacity is
-// zero. Negative returns are errno-style failures. Floating precision is
-// bounded by the exact fixed-decimal limit of the argument type; larger
-// explicit precisions return -ERANGE. See cbase/README.md for the exact
-// supported grammar and deliberate differences from libc fmt_printf.
-// The runtime NULL-string representation is process configuration. Call this
-// only during single-threaded initialization, before any formatter use. Passing
-// NULL is a programmer error. The selected string is not copied and must remain
+// cbase printf-almost compatible formatter. It returns the byte count that
+// would have been written, excluding the terminating '\0'. It writes a
+// terminating '\0' when capacity is positive. buffer may be NULL only when
+// capacity is zero. Negative returns are errno-style failures. Floating
+// precision is bounded by the exact fixed-decimal limit of the argument type;
+// larger explicit precisions return -ERANGE. See cbase/README.md for the exact
+// supported grammar and deliberate differences from libc fmt_printf.  The
+// runtime NULL-string representation is process configuration. Call this only
+// during single-threaded initialization, before any formatter use. Passing NULL
+// is a programmer error. The selected string is not copied and must remain
 // alive and unmodified for the rest of the process.
 void fmt_set_null_string(char *);
-int32 fmt_vsnprintf(char *buffer, int64, char *format,
-                    va_list) ATTR_PRINTF(3, 0);
-int32 fmt_snprintf(char *buffer, int64, char *format, ...) ATTR_PRINTF(3, 4);
-int32 fmt_vsprintf(char *buffer, int64, char *format,
-                   va_list) ATTR_PRINTF(3, 0);
-int32 fmt_sprintf(char *buffer, int64, char *format, ...) ATTR_PRINTF(3, 4);
+int32 fmt_vsnprintf(char *buffer, int64, char *fmt, va_list)  ATTR_PRINTF(3, 0);
+int32 fmt_snprintf(char *buffer, int64, char *fmt, ...)       ATTR_PRINTF(3, 4);
+int32 fmt_vsprintf(char *buffer, int64, char *fmt, va_list)   ATTR_PRINTF(3, 0);
+int32 fmt_sprintf(char *buffer, int64, char *fmt, ...)        ATTR_PRINTF(3, 4);
 int32 fmt_printf(char *, ...)                                 ATTR_PRINTF(1, 2);
 int32 fmt_fprintf(FILE *, char *, ...)                        ATTR_PRINTF(2, 3);
 int32 fmt_vdprintf(int32, char *, va_list)                    ATTR_PRINTF(2, 0);
@@ -507,12 +558,27 @@ void string_array_destroy(StringArray *);
 void string_array_move(StringArray *dest, StringArray *source);
 int32 string_array_reserve(StringArray *, int32);
 void string_array_swap(StringArray *left, StringArray *right);
-StrFlex *strflex_list_push(StrFlexList *, char *, int32);
-StrFlex *strflex_list_printf(StrFlexList *, char *, ...);
-void strflex_list_destroy(StrFlexList *);
-void strflex_list_clear(StrFlexList *);
-int32 strflex_list_len(StrFlexList *);
-StrFlex *strflex_list_at(StrFlexList *, int32);
+
+StrFlex8 *strflex8_list_push(StrFlex8List *, char *, int32);
+StrFlex8 *strflex8_list_printf(StrFlex8List *, char *, ...);
+void strflex8_list_destroy(StrFlex8List *);
+void strflex8_list_clear(StrFlex8List *);
+int32 strflex8_list_len(StrFlex8List *);
+StrFlex8 *strflex8_list_at(StrFlex8List *, int32);
+
+StrFlex16 *strflex16_list_push(StrFlex16List *, char *, int32);
+StrFlex16 *strflex16_list_printf(StrFlex16List *, char *, ...);
+void strflex16_list_destroy(StrFlex16List *);
+void strflex16_list_clear(StrFlex16List *);
+int32 strflex16_list_len(StrFlex16List *);
+StrFlex16 *strflex16_list_at(StrFlex16List *, int32);
+
+StrFlex32 *strflex32_list_push(StrFlex32List *, char *, int32);
+StrFlex32 *strflex32_list_printf(StrFlex32List *, char *, ...);
+void strflex32_list_destroy(StrFlex32List *);
+void strflex32_list_clear(StrFlex32List *);
+int32 strflex32_list_len(StrFlex32List *);
+StrFlex32 *strflex32_list_at(StrFlex32List *, int32);
 
 // Float formatting functions return the formatted byte count, excluding the
 // terminating '\0'. Negative return values are errno-style failures:
